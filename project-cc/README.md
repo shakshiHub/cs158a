@@ -62,11 +62,22 @@ Across trials, only the algorithm (`-C reno|cubic`, same on both flows) and the 
 
 ### Plots
 
+Run from `project-cc/`. To regenerate all E1 plots at once:
+
 ```
 python3 analysis.py
 ```
 
-Run from `project-cc/`. Reads `data/e1/` and writes `plots/e1_reno_cwnd.png`, `plots/e1_cubic_cwnd.png`, `plots/e1_bbr_cwnd.png`, and `plots/e1_bbr_pacing_gain.png`.
+To regenerate one plot:
+
+| Plot | Command |
+|---|---|
+| `plots/e1_reno_cwnd.png` | `python3 -c "import analysis; analysis.plot_e1('reno')"` |
+| `plots/e1_cubic_cwnd.png` | `python3 -c "import analysis; analysis.plot_e1('cubic')"` |
+| `plots/e1_bbr_cwnd.png` | `python3 -c "import analysis; analysis.plot_e1('bbr')"` |
+| `plots/e1_bbr_pacing_gain.png` | `python3 -c "import analysis; analysis.plot_bbr_gain()"` |
+
+All E1 plots use trial 1 from `data/e1/`.
 
 ## Experiment 1 Analysis
 
