@@ -1,0 +1,124 @@
+sh echo '*** Start the network with: sudo python3 dumbbell.py --bw 50 --delay 10ms --buf 1 --loss 1'
+sh echo '*** e5_l1_reno_t1: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_reno_t1.json e5_l1_reno_t1_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_reno_t1_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e5_l1_reno_t1.json
+sh sleep 8
+sh echo '*** e5_l1_cubic_t1: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_cubic_t1.json e5_l1_cubic_t1_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_cubic_t1_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C cubic -t 60 -i 0.5 -J --logfile e5_l1_cubic_t1.json
+sh sleep 8
+sh echo '*** e5_l1_bbr_t1: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_bbr_t1.json e5_l1_bbr_t1_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_bbr_t1_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C bbr -t 60 -i 0.5 -J --logfile e5_l1_bbr_t1.json
+sh sleep 8
+sh echo '*** e5_l1_reno_t2: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_reno_t2.json e5_l1_reno_t2_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_reno_t2_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e5_l1_reno_t2.json
+sh sleep 8
+sh echo '*** e5_l1_cubic_t2: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_cubic_t2.json e5_l1_cubic_t2_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_cubic_t2_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C cubic -t 60 -i 0.5 -J --logfile e5_l1_cubic_t2.json
+sh sleep 8
+sh echo '*** e5_l1_bbr_t2: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_bbr_t2.json e5_l1_bbr_t2_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_bbr_t2_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C bbr -t 60 -i 0.5 -J --logfile e5_l1_bbr_t2.json
+sh sleep 8
+sh echo '*** e5_l1_reno_t3: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_reno_t3.json e5_l1_reno_t3_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_reno_t3_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e5_l1_reno_t3.json
+sh sleep 8
+sh echo '*** e5_l1_cubic_t3: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_cubic_t3.json e5_l1_cubic_t3_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_cubic_t3_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C cubic -t 60 -i 0.5 -J --logfile e5_l1_cubic_t3.json
+sh sleep 8
+sh echo '*** e5_l1_bbr_t3: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_bbr_t3.json e5_l1_bbr_t3_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_bbr_t3_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C bbr -t 60 -i 0.5 -J --logfile e5_l1_bbr_t3.json
+sh sleep 8
+sh echo '*** e5_l1_reno_t4: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_reno_t4.json e5_l1_reno_t4_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_reno_t4_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e5_l1_reno_t4.json
+sh sleep 8
+sh echo '*** e5_l1_cubic_t4: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_cubic_t4.json e5_l1_cubic_t4_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_cubic_t4_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C cubic -t 60 -i 0.5 -J --logfile e5_l1_cubic_t4.json
+sh sleep 8
+sh echo '*** e5_l1_bbr_t4: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_bbr_t4.json e5_l1_bbr_t4_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_bbr_t4_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C bbr -t 60 -i 0.5 -J --logfile e5_l1_bbr_t4.json
+sh sleep 8
+sh echo '*** e5_l1_reno_t5: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_reno_t5.json e5_l1_reno_t5_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_reno_t5_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e5_l1_reno_t5.json
+sh sleep 8
+sh echo '*** e5_l1_cubic_t5: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_cubic_t5.json e5_l1_cubic_t5_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_cubic_t5_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C cubic -t 60 -i 0.5 -J --logfile e5_l1_cubic_t5.json
+sh sleep 8
+sh echo '*** e5_l1_bbr_t5: checking network (want limit 83, delay 10ms, loss 1%)'
+sh tc qdisc show dev s1-eth1 | grep -oE 'limit [0-9]+|loss [0-9.]+%'
+sh tc qdisc show dev s1-eth2 | grep -o 'delay [0-9.]*ms' || echo 'DELAY MISSING on s1-eth2 (snd0)'
+snd0 ping -c 2 -q 10.0.0.101 | tail -1
+sh rm -f e5_l1_bbr_t5.json e5_l1_bbr_t5_ss.txt
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e5_l1_bbr_t5_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C bbr -t 60 -i 0.5 -J --logfile e5_l1_bbr_t5.json
+sh sleep 8
+sh mkdir -p data/e5 && mv e5_l1_*_t* data/e5/
+sh echo '*** e5 batch done. Files are in data/e5/'
+sh ls data/e5 | wc -l
