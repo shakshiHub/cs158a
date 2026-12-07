@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+import json
 import os
 import re
+import statistics
 
 import matplotlib.pyplot as plt
 
@@ -201,8 +203,117 @@ def report_gain_fractions(trials=range(1, 6)):
         print(f'  {label:>14}: {mean:.3f} +- {std:.3f}')
 
 
+RTT_MIN_MS = 20.1
+LINK_MBPS = 50.0           
+STEADY_START = 5.0         
+E2_BUFS = ['0.1', '1', '4']
+ALGOS = ['reno', 'cubic', 'bbr']
+ALGO_COLORS = {'reno': '#f47230', 'cubic': '#257de0', 'bbr': '#2a9d5c'}
+
+
+def steady_throughput(path):
+    """Steady-state throughput x (Mbps): mean of the iperf3 per-interval
+    throughput, skipping intervals that start before STEADY_START."""
+    with open(path) as f:
+        intervals = json.load(f)['intervals']
+    bps = [iv['sum']['bits_per_second'] for iv in intervals
+           if iv['sum']['start'] >= STEADY_START]
+    return sum(bps) / len(bps) / 1e6
+
+
+def queueing_delay(path):
+    """Mean queueing delay (ms) for one trial: ss rtt - RTT_min,
+    averaged over the steady-state samples."""
+    data = parse_ss(path)
+    q = [rtt - RTT_MIN_MS
+         for t, rtt in zip(data['t'], data['rtt']) if t >= STEADY_START]
+    return sum(q) / len(q)
+
+
+def mean_std(vals):
+    return statistics.mean(vals), statistics.stdev(vals)
+
+
+def e2_results(trials=range(1, 6)):
+    """For each (buf, algo): mean and std over trials of
+    utilization U and queueing delay."""
+    results = {}
+    for buf in E2_BUFS:
+        for algo in ALGOS:
+            u, q = [], []
+            for n in trials:
+                base = f'data/e2/e2_b{buf}_{algo}_t{n}'
+                u.append(steady_throughput(base + '.json') / LINK_MBPS)
+                q.append(queueing_delay(base + '_ss.txt'))
+            results[buf, algo] = {'U': mean_std(u), 'q': mean_std(q)}
+    return results
+
+
+def print_e2_table(results):
+    """Print the E2 table as Markdown, ready to paste into README.md."""
+    print('| --buf | Algorithm | Predicted peak B/C (ms) '
+          '| Measured queueing delay (ms) | Utilization U |')
+    print('|---|---|---|---|---|')
+    for buf in E2_BUFS:
+        predicted = float(buf) * RTT_MIN_MS   # B / C = buf x RTT_min
+        for algo in ALGOS:
+            r = results[buf, algo]
+            print(f'| {buf} | {ALGO_NAMES[algo]} | {predicted:g} '
+                  f'| {r["q"][0]:.1f} ± {r["q"][1]:.1f} '
+                  f'| {r["U"][0]:.2f} ± {r["U"][1]:.2f} |')
+
+
+def plot_e2(results):
+    """Two panels sharing the buffer-size x-axis:
+    left = measured queueing delay vs. predicted B / C,
+    right = utilization U. Error bars = std over 5 trials."""
+    xs = range(len(E2_BUFS))
+    fig, (ax_q, ax_u) = plt.subplots(1, 2, figsize=(11, 4.2))
+
+    for algo in ALGOS:
+        color, name = ALGO_COLORS[algo], ALGO_NAMES[algo]
+        m = [results[b, algo]['q'][0] for b in E2_BUFS]
+        s = [results[b, algo]['q'][1] for b in E2_BUFS]
+        ax_q.errorbar(xs, m, yerr=s, color=color, marker='o', capsize=4,
+                      label=name)
+        m = [results[b, algo]['U'][0] for b in E2_BUFS]
+        s = [results[b, algo]['U'][1] for b in E2_BUFS]
+        ax_u.errorbar(xs, m, yerr=s, color=color, marker='o', capsize=4,
+                      label=name)
+
+    predicted = [float(b) * RTT_MIN_MS for b in E2_BUFS]
+    ax_q.plot(xs, predicted, color=REF_COLOR, linestyle=':', marker='s',
+              label='Predicted peak B/C')
+    ax_q.set_ylim(bottom=0)
+    ax_q.set_ylabel('Queueing delay (ms)')
+    ax_q.set_title('Queueing delay vs. buffer size', loc='left', fontsize=11)
+    ax_q.legend(fontsize=9, frameon=False)
+
+    ax_u.set_ylim(0, 1.05)
+    ax_u.set_ylabel('Utilization U = x / C')
+    ax_u.set_title('Link utilization vs. buffer size', loc='left', fontsize=11)
+    ax_u.legend(fontsize=9, frameon=False, loc='lower right')
+
+    for ax in (ax_q, ax_u):
+        ax.set_xticks(list(xs), E2_BUFS)
+        ax.set_xlabel('Buffer size B (× BDP, --buf)')
+        ax.grid(axis='y', color='#e5e5e5', linewidth=0.8)
+        ax.spines[['top', 'right']].set_visible(False)
+
+    fig.tight_layout()
+    os.makedirs(PLOT_DIR, exist_ok=True)
+    out = os.path.join(PLOT_DIR, 'e2_delay_utilization.png')
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f'Saved {out}')
+
+
 if __name__ == '__main__':
     for algo in ['reno', 'cubic', 'bbr']:
         plot_e1(algo)
     plot_bbr_gain()
     report_gain_fractions()
+
+    e2 = e2_results()
+    print_e2_table(e2)
+    plot_e2(e2)

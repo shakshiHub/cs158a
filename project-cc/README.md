@@ -62,22 +62,13 @@ Across trials, only the algorithm (`-C reno|cubic`, same on both flows) and the 
 
 ### Plots
 
-Run from `project-cc/`. To regenerate all E1 plots at once:
+Run from `project-cc/`. To regenerate all plots at once (this also prints the E2 table):
 
 ```
 python3 analysis.py
 ```
 
-To regenerate one plot:
-
-| Plot | Command |
-|---|---|
-| `plots/e1_reno_cwnd.png` | `python3 -c "import analysis; analysis.plot_e1('reno')"` |
-| `plots/e1_cubic_cwnd.png` | `python3 -c "import analysis; analysis.plot_e1('cubic')"` |
-| `plots/e1_bbr_cwnd.png` | `python3 -c "import analysis; analysis.plot_e1('bbr')"` |
-| `plots/e1_bbr_pacing_gain.png` | `python3 -c "import analysis; analysis.plot_bbr_gain()"` |
-
-All E1 plots use trial 1 from `data/e1/`.
+All E1 plots use trial 1 from `data/e1/`. The E2 plot and table use all 5 trials from `data/e2/`, with RTT_min = 20.1 ms (`RTT_MIN_MS` in `analysis.py`, measured with ping).
 
 ## Experiment 1 Analysis
 
@@ -94,3 +85,23 @@ The plot analyzing Cubic’s congestion window over a time period of 60 sec with
 ![BBR pacing_gain, 5-5.5 s](plots/e1_bbr_pacing_gain.png)
 
 The plot analyzing BBR's congestion window over a time period of 60 sec with --buf 1 in the Mininet emulation overall matches what is expected from BBR's algorithm with a few quirks. At first, BBR doesn't know how fast the network is so its sending rate and cwnd grow by roughly doubling every round trip (cwnd peaks at ~275). Using the ACKs it gets back, it calculates the delivery rate of the packets. Once that rate levels off it sees it as the estimate of the network's max speed. Then BBR calculates BDP (speed * smallest RTT measured) to see how many packets to keep in flight at once (~83). Then cwnd drops and settles at around twice the BDP plus some legroom (~190) as a ceiling. Twice the BDP is 166, which in this case happens to be the same as BDP + B since we used --buf 1. It's important to note that BBR's main control is not the cwnd but rather its sending rate, which it sets to the estimated max speed times a pacing gain. The pacing_gain plot shows this cycling: BBR goes to 1.25 to check if there's more bandwidth available, then 0.75 to drain the queue that it just filled up, then stays at 1.0 for a while before repeating. Thus the actual number of packets in flight stay close to the BDP. The extra room in cwnd is so that small discrepancies between when ACKs arrive don't force BBR to stop sending when the link would still be free, but a limit still exists if ACKs stop completely. The small bumps (around 2.5, 5 and 8 sec) likely come from BBR getting one unusually high delivery rate sample. Since BBR uses the highest delivery rate from the last few round trips as its speed estimate, that one sample raises the estimate and cwnd for a short time. Once that sample is older than the window, it gets dropped and cwnd goes back down to ~190, causing the fluctuation pattern in the graph. Around every 10 seconds the cwnd dips to 4 packets as it enters probeRTT. It does this so it isn't relying on a stale RTT value in case the network changed. If it hasn't seen a lower RTT in 10 seconds, it goes and re-measures with only a few packets in flight so there's no queue. Since the delay in our setup never changes, each check finds the same ~20 ms, and cwnd goes back to ~190.
+
+## Experiment 2 Analysis
+
+![E2 queueing delay and link utilization vs. buffer size](plots/e2_delay_utilization.png)
+
+| --buf | Algorithm | Predicted peak B/C (ms) | Measured queueing delay (ms) | Utilization U |
+|---|---|---|---|---|
+| 0.1 | Reno | 2.01 | 0.4 ± 0.0 | 0.70 ± 0.04 |
+| 0.1 | CUBIC | 2.01 | 0.4 ± 0.0 | 0.79 ± 0.01 |
+| 0.1 | BBR | 2.01 | 0.6 ± 0.0 | 0.93 ± 0.00 |
+| 1 | Reno | 20.1 | 10.7 ± 0.2 | 0.95 ± 0.00 |
+| 1 | CUBIC | 20.1 | 14.3 ± 0.8 | 0.95 ± 0.01 |
+| 1 | BBR | 20.1 | 4.4 ± 0.6 | 0.93 ± 0.01 |
+| 4 | Reno | 80.4 | 58.1 ± 0.1 | 0.95 ± 0.00 |
+| 4 | CUBIC | 80.4 | 66.2 ± 0.0 | 0.96 ± 0.00 |
+| 4 | BBR | 80.4 | 3.7 ± 0.1 | 0.94 ± 0.00 |
+
+In experiment 2, the analysis focuses on how Reno, Cubic, and BBR’s queueing delay and link utilization vary with different buffer sizes (0.1, 1, 4). In the leftmost plot we can see how queuing delay changed with buffer size. As expected, BBR's queuing delay stayed relatively stable at around 4–5 ms for --buf 1 and 4 (not ~0 ms, as BBR still probes for more bandwidth from time to time). This is because BBR attempts to keep its queue near 0 as an attempt to keep the link fully utilized without filling the buffer. Despite the buffer getting bigger 0.1 → 1 → 4, the delay stays relatively constant because BBR is not trying to fill up the buffer. Reno and Cubic follow a different trend. At –buf 0.1, the queuing delay is small, close to ~0.4 ms, because the buffer is tiny (8 packets) and even a full buffer only adds about 2ms of waiting. As the buffer gets bigger we observe that the delay becomes bigger as well. This is expected because Reno and Cubic aim to always increase cwnd to fill the buffer since they only back off when the buffer overflows and a packet is lost. Since they are always filling up their buffer, a bigger buffer means longer wait time. CUBIC's delay is slightly larger than Reno's because CUBIC cuts cwnd to 70% after a loss instead of 50%, so its queue drains less and stays fuller. They stay below the predicted peak B/C because B/C is the wait when the buffer is full, but the plotted values are averages over the whole run. Every time a loss happens, cwnd gets cut and the buffer partly drains, so the delay increases and decreases instead of staying at the peak.
+
+The rightmost plot shows link utilization. With –buf 0.1, Reno and Cubic have a link utilization around 0.7 and 0.8. Since the buffer is small, when a loss happens and the cwnd gets cut it drops below BDP so the link sits idle until cwnd grows again. Reno wastes more of the link the Cubic because it cuts cwnd more at 50% instead of 70%. On the other hand, BBR stays near full utilization across the diff buffer sizes because it doesn't cut the cwnd when a loss happens. At –buf 1 and 4 link utilization is high for Reno and Cubic which is expected as they keep the link and buffer busy. Utilization is not exactly 1 because packet headers don’t get counted. Overall, Reno and CUBIC have tradeoffs as a small buffer will keep the delay low but waste the link while a big buffer uses the link fully but adds delay due to buffer. BBR gets the best of both as it gets low delay and high utilization at each buffer size. 
