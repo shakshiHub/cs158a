@@ -62,13 +62,13 @@ Across trials, only the algorithm (`-C reno|cubic`, same on both flows) and the 
 
 ### Plots
 
-Run from `project-cc/`. To regenerate all plots at once (this also prints the E2 table):
+Run from `project-cc/`. To regenerate all E1–E3 plots (this also prints the E2 and E3 tables):
 
 ```
-python3 analysis.py
+python3 analysis_e1_e3.py
 ```
 
-All E1 plots use trial 1 from `data/e1/`. The E2 plot and table use all 5 trials from `data/e2/`, with RTT_min = 20.1 ms (`RTT_MIN_MS` in `analysis.py`, measured with ping).
+All E1 plots use trial 1 from `data/e1/`. The E2 and E3 plots and tables use all 5 trials from `data/e2/` and `data/e3/`, with RTT_min = 20.1 ms (`RTT_MIN_MS` in `analysis_e1_e3.py`, measured with ping). E4–E6 use `analysis_e4_e6.py` (see below).
 
 ## Experiment 1 Analysis
 
@@ -104,7 +104,21 @@ The plot analyzing BBR's congestion window over a time period of 60 sec with --b
 
 In experiment 2, the analysis focuses on how Reno, Cubic, and BBR’s queueing delay and link utilization vary with different buffer sizes (0.1, 1, 4). In the leftmost plot we can see how queuing delay changed with buffer size. As expected, BBR's queuing delay stayed relatively stable at around 4–5 ms for --buf 1 and 4 (not ~0 ms, as BBR still probes for more bandwidth from time to time). This is because BBR attempts to keep its queue near 0 as an attempt to keep the link fully utilized without filling the buffer. Despite the buffer getting bigger 0.1 → 1 → 4, the delay stays relatively constant because BBR is not trying to fill up the buffer. Reno and Cubic follow a different trend. At –buf 0.1, the queuing delay is small, close to ~0.4 ms, because the buffer is tiny (8 packets) and even a full buffer only adds about 2ms of waiting. As the buffer gets bigger we observe that the delay becomes bigger as well. This is expected because Reno and Cubic aim to always increase cwnd to fill the buffer since they only back off when the buffer overflows and a packet is lost. Since they are always filling up their buffer, a bigger buffer means longer wait time. CUBIC's delay is slightly larger than Reno's because CUBIC cuts cwnd to 70% after a loss instead of 50%, so its queue drains less and stays fuller. They stay below the predicted peak B/C because B/C is the wait when the buffer is full, but the plotted values are averages over the whole run. Every time a loss happens, cwnd gets cut and the buffer partly drains, so the delay increases and decreases instead of staying at the peak.
 
-The rightmost plot shows link utilization. With –buf 0.1, Reno and Cubic have a link utilization around 0.7 and 0.8. Since the buffer is small, when a loss happens and the cwnd gets cut it drops below BDP so the link sits idle until cwnd grows again. Reno wastes more of the link the Cubic because it cuts cwnd more at 50% instead of 70%. On the other hand, BBR stays near full utilization across the diff buffer sizes because it doesn't cut the cwnd when a loss happens. At –buf 1 and 4 link utilization is high for Reno and Cubic which is expected as they keep the link and buffer busy. Utilization is not exactly 1 because packet headers don’t get counted. Overall, Reno and CUBIC have tradeoffs as a small buffer will keep the delay low but waste the link while a big buffer uses the link fully but adds delay due to buffer. BBR gets the best of both as it gets low delay and high utilization at each buffer size. 
+The rightmost plot shows link utilization. With –buf 0.1, Reno and Cubic have a link utilization around 0.7 and 0.8. Since the buffer is small, when a loss happens and the cwnd gets cut it drops below BDP so the link sits idle until cwnd grows again. Reno wastes more of the link the Cubic because it cuts cwnd more at 50% instead of 70%. On the other hand, BBR stays near full utilization across the diff buffer sizes because it doesn't cut the cwnd when a loss happens. At –buf 1 and 4 link utilization is high for Reno and Cubic which is expected as they keep the link and buffer busy. Utilization is not exactly 1 because packet headers don’t get counted. Overall, Reno and CUBIC have tradeoffs as a small buffer will keep the delay low but waste the link while a big buffer uses the link fully but adds delay due to buffer. BBR gets the best of both as it gets low delay and high utilization at each buffer size.
+
+## Experiment 3 Analysis
+
+| Algorithm | x0 (Mbps) | x1 (Mbps) | Throughput ratio x0/x1 | RTT0 (ms) | RTT1 (ms) | RTT ratio RTT1/RTT0 |
+|---|---|---|---|---|---|---|
+| Reno | 35.1 ± 1.1 | 12.5 ± 1.1 | 2.83 ± 0.32 | 30.6 ± 0.1 | 90.7 ± 0.1 | 2.96 ± 0.01 |
+| CUBIC | 29.6 ± 1.7 | 18.4 ± 1.6 | 1.62 ± 0.24 | 34.1 ± 0.1 | 94.1 ± 0.1 | 2.76 ± 0.00 |
+
+In experiment 3 we analyze how snd0 and snd1 compete for the same link when they are using the same algorithm (Reno or Cubic) but have different RTTs (snd0 being close ~20ms, snd1 far ~80ms). With Reno, snd0 got around 35.1 mbps of the link while snd1 got 12.5 mbps. As seen by the throughput ratio, snd0 got 3x the throughput. Snd0’s RTT was ~30ms and snd1’s RTT was ~91ms, a trip thats 3x longer. With reno, snd1’s 3x longer trip corresponded to 3x less of the link usage. This matches what is expected of Reno (RTT unfairness): throughput x ∝ 1 / RTT (RTT unfairness), where RTT being 3x longer corresponds to throughput being 3x smaller. This happens becauseReno grows cwnd by 1 packet every round trip, so snd0, which has shorter round trips, grows faster and grabs more of the link. Now with Cubic we see a slightly better split. Snd0 got ~29.6 mbps of the link while snd1 got 18.4 mbps, so snd0 got about 1.6x the throughput. Snd0's RTT was ~34ms and snd1's RTT was ~94ms, which is still a trip that's about 3x longer. However, unlike Reno, snd1's 3x longer trip only corresponded to about 1.6x less throughput. This matches what is expected of Cubic. It is less RTT-dependent than Reno. This happens because Cubic grows cwnd based on the time since the last loss instead of per round trip, so snd1 isn't held back as much by its longer RTT and both flows grow at a more similar rate.
+
+![Jain's fairness index over time](plots/e3_jain.png)
+
+Jain's fairness index measures how fairly the link is shared: 1 means an equal split, and 0.5 means one flow takes everything. Over the run, Cubic stays close to fair (around 0.9–0.97), while Reno stays lower (around 0.7–0.85). Both settle within the first 10–15 seconds and stay at that level, which matches the throughput ratios: Reno favors the short-RTT flow, while Cubic shares the link more evenly.
+
 ## Running E4, E5 and E6
 
 **Environment.** E4–E6 ran on a Windows laptop in a Multipass Ubuntu VM (`cc`, 2 vCPUs, 4 GB RAM, 10 GB disk), Linux kernel `7.0.0-44-generic`. Validation on this VM with `--bw 50 --delay 10ms --buf 1` gave `netem limit 83` on `s1-eth1`, ping RTTs of 20.4–21.2 ms after the first (ARP) reply, and 47.5 Mbps on the iperf3 `receiver` line. That is C minus header overhead: each 1500 B packet carries 1448 B of payload. E1–E3 ran on a different machine, so results are compared across experiments by trend and ratio rather than by absolute Mbps.
