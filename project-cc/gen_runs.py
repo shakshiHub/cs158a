@@ -2,13 +2,16 @@
 """Generate the Mininet CLI command files for E4, E5 and E6.
 
 Each run_*.txt file is meant to be replayed at the mininet> prompt with
-`source run_<name>.txt`, after starting the network with the dumbbell.py
+`source runs/run_<name>.txt`, after starting the network with the dumbbell.py
 options printed at the top of the file. It runs all 5 trials of one network
 configuration, then moves the output files into data/<experiment>/.
 
-    python3 gen_runs.py          # (re)writes run_e4_*.txt, run_e5_*.txt, run_e6_*.txt
+    python3 gen_runs.py          # (re)writes runs/run_e4_*.txt, runs/run_e5_*.txt, runs/run_e6_*.txt
 """
 
+import os
+
+RUN_DIR = 'runs'   # command files go here; replay them from project-cc/
 TRIALS = 5
 DURATION = 60          # iperf3 flow length (s)
 SAMPLER_TIME = 65      # sampler outlives the flow by a few seconds
@@ -87,6 +90,9 @@ def buf_pkts(buf, bw=50, rtt=0.02, mtu=1500):
 
 
 def write(name, lines):
+    """Write one command file into runs/."""
+    os.makedirs(RUN_DIR, exist_ok=True)
+    name = os.path.join(RUN_DIR, name)
     with open(name, 'w') as f:
         f.write('\n'.join(lines) + '\n')
     print(f'wrote {name} ({len(lines)} lines)')
