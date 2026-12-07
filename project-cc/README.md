@@ -70,6 +70,10 @@ python3 analysis_e1_e3.py
 
 All E1 plots use trial 1 from `data/e1/`. The E2 and E3 plots and tables use all 5 trials from `data/e2/` and `data/e3/`, with RTT_min = 20.1 ms (`RTT_MIN_MS` in `analysis_e1_e3.py`, measured with ping). E4–E6 use `analysis_e4_e6.py` (see below).
 
+## Validation
+
+iperf3 reports a slightly smaller speed/throughput (47.7 Mbit/sec) because the speed calculation comes from the number of bytes iperf3 received * 8 / the length of the test (gives you bps → mbps). iperf3 is the application layer so the data link, network, and tcp headers are removed at that point which takes off a small % of bytes. thus throughput seems slightly smaller.
+
 ## Experiment 1 Analysis
 
 ![Reno cwnd over time](plots/e1_reno_cwnd.png)
