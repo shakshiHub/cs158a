@@ -23,6 +23,8 @@ TIMESTAMP_LINE = re.compile(r'^\d+\.\d+$')
 ALGO_NAMES = {'reno': 'Reno', 'cubic': 'CUBIC', 'bbr': 'BBR'}
 
 
+# shared, parse the ss sampler files (used by E1, E2, E3)
+
 def parse_ss(path):
     first_ts = None
     ts = None
@@ -62,6 +64,8 @@ def parse_ss(path):
             result['gain'].append(gain)
     return result
 
+
+# E1
 
 def find_losses(data, drop=0.8, skip_until=1.0):
     events = []
@@ -137,8 +141,6 @@ def plot_e1(algo, trial=1):
     print(f'Saved {out}')
 
 
-# ProbeBW cycles pacing_gain through 8 phases of about one RTT each:
-# 1.25 (probe for more bandwidth), 0.75 (drain the queue that made), 6 x 1.0.
 PROBE_BW_GAINS = [(1.25, 'probe up 1.25'), (1.0, 'cruise 1.0'),
                   (0.75, 'drain 0.75')]
 
@@ -202,6 +204,8 @@ def report_gain_fractions(trials=range(1, 6)):
         std = (sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)) ** 0.5
         print(f'  {label:>14}: {mean:.3f} +- {std:.3f}')
 
+
+# E2
 
 RTT_MIN_MS = 20.1
 LINK_MBPS = 50.0           
@@ -308,6 +312,126 @@ def plot_e2(results):
     print(f'Saved {out}')
 
 
+# E3
+
+E3_ALGOS = ['reno', 'cubic']
+JAIN_WINDOW = 10   
+
+
+def trial_base(algo, trial):
+    return f'data/e3/e3_d40_{algo}_t{trial}'
+
+
+def interval_throughputs(path):
+    """Per-interval throughput (Mbps) and interval end times (s)
+    from one iperf3 JSON file."""
+    intervals = json.load(open(path))['intervals']
+    ends = [iv['sum']['end'] for iv in intervals]
+    mbps = [iv['sum']['bits_per_second'] / 1e6 for iv in intervals]
+    return ends, mbps
+
+
+def mean_rtt(path):
+    """Average ss rtt (ms) for one sender, over the steady-state samples."""
+    data = parse_ss(path)
+    rtts = [r for t, r in zip(data['t'], data['rtt']) if t >= STEADY_START]
+    return sum(rtts) / len(rtts)
+
+
+def jain(xs):
+    """Jain's fairness index: (sum x)^2 / (n * sum x^2).
+    1 = equal share, 1/n = one flow takes everything."""
+    return sum(xs) ** 2 / (len(xs) * sum(x * x for x in xs))
+
+
+def jain_over_time(base):
+    """Jain's index over a sliding 5 s window for one two-flow trial.
+    Returns (window end times, J values)."""
+    t0, x0 = interval_throughputs(base + '_snd0.json')
+    _, x1 = interval_throughputs(base + '_snd1.json')
+    n = min(len(x0), len(x1))
+    ts, js = [], []
+    for i in range(JAIN_WINDOW, n + 1):
+        w0 = sum(x0[i - JAIN_WINDOW:i]) / JAIN_WINDOW
+        w1 = sum(x1[i - JAIN_WINDOW:i]) / JAIN_WINDOW
+        ts.append(t0[i - 1])
+        js.append(jain([w0, w1]))
+    return ts, js
+
+
+def e3_results(trials=range(1, 6)):
+    """For each algorithm: mean and std over trials of each flow's
+    throughput, the throughput ratio x0/x1, each flow's RTT,
+    and the RTT ratio RTT1/RTT0."""
+    results = {}
+    for algo in E3_ALGOS:
+        cols = {k: [] for k in ['x0', 'x1', 'x_ratio', 'rtt0', 'rtt1', 'rtt_ratio']}
+        for n in trials:
+            base = trial_base(algo, n)
+            x0 = steady_throughput(base + '_snd0.json')
+            x1 = steady_throughput(base + '_snd1.json')
+            rtt0 = mean_rtt(base + '_snd0_ss.txt')
+            rtt1 = mean_rtt(base + '_snd1_ss.txt')
+            for k, v in [('x0', x0), ('x1', x1), ('x_ratio', x0 / x1),
+                         ('rtt0', rtt0), ('rtt1', rtt1),
+                         ('rtt_ratio', rtt1 / rtt0)]:
+                cols[k].append(v)
+        results[algo] = {k: mean_std(v) for k, v in cols.items()}
+    return results
+
+
+def print_e3_table(results):
+    """Print the E3 table as Markdown, ready to paste into README.md."""
+    print('| Algorithm | x0 (Mbps) | x1 (Mbps) | Throughput ratio x0/x1 '
+          '| RTT0 (ms) | RTT1 (ms) | RTT ratio RTT1/RTT0 |')
+    print('|---|---|---|---|---|---|---|')
+    for algo in E3_ALGOS:
+        r = results[algo]
+        cells = [f'{r[k][0]:.{d}f} ± {r[k][1]:.{d}f}'
+                 for k, d in [('x0', 1), ('x1', 1), ('x_ratio', 2),
+                              ('rtt0', 1), ('rtt1', 1), ('rtt_ratio', 2)]]
+        print(f'| {ALGO_NAMES[algo]} | ' + ' | '.join(cells) + ' |')
+
+
+def plot_e3_jain(trials=range(1, 6)):
+    """Jain's index vs. time for Reno and CUBIC: mean over the 5 trials
+    (line) with a shaded band of +- 1 std (error bars)."""
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    for algo in E3_ALGOS:
+        runs = [jain_over_time(trial_base(algo, n)) for n in trials]
+        n = min(len(js) for _, js in runs)
+        ts = runs[0][0][:n]
+        mean = [statistics.mean(js[i] for _, js in runs) for i in range(n)]
+        std = [statistics.stdev(js[i] for _, js in runs) for i in range(n)]
+        color = ALGO_COLORS[algo]
+        ax.plot(ts, mean, color=color, linewidth=1.5, label=ALGO_NAMES[algo])
+        ax.fill_between(ts, [m - s for m, s in zip(mean, std)],
+                        [min(1.0, m + s) for m, s in zip(mean, std)],  # J <= 1
+                        color=color, alpha=0.2, linewidth=0)
+
+    ax.axhline(1.0, color=REF_COLOR, linestyle='--', linewidth=1)
+    ax.annotate('J = 1 (equal share)', xy=(1, 1.0),
+                xycoords=('axes fraction', 'data'), xytext=(-4, -12),
+                textcoords='offset points', ha='right', fontsize=9,
+                color=REF_COLOR)
+    ax.set_ylim(0.5, 1.02)   # 0.5 = 1/n: one flow takes everything
+    ax.set_title("Jain's fairness index, sliding 5 s window "
+                 '(RTT 20 ms vs 80 ms, --buf 1, mean ± std of 5 trials)',
+                 loc='left', fontsize=11)
+    ax.set_xlabel('Time (s, end of 5 s window)')
+    ax.set_ylabel("Jain's index J")
+    ax.legend(frameon=False, loc='lower right')
+    ax.grid(axis='y', color='#e5e5e5', linewidth=0.8)
+    ax.spines[['top', 'right']].set_visible(False)
+
+    fig.tight_layout()
+    os.makedirs(PLOT_DIR, exist_ok=True)
+    out = os.path.join(PLOT_DIR, 'e3_jain.png')
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f'Saved {out}')
+
+
 if __name__ == '__main__':
     for algo in ['reno', 'cubic', 'bbr']:
         plot_e1(algo)
@@ -317,3 +441,6 @@ if __name__ == '__main__':
     e2 = e2_results()
     print_e2_table(e2)
     plot_e2(e2)
+
+    print_e3_table(e3_results())
+    plot_e3_jain()
