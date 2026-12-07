@@ -213,7 +213,7 @@ def throughput_panel(ax, flows, title):
     ax.annotate(f'C = {C_MBPS:.0f} Mbps', xy=(1, C_MBPS), xycoords=('axes fraction', 'data'),
                 xytext=(-4, 3), textcoords='offset points', ha='right', va='bottom',
                 fontsize=8, color=REF)
-    ax.set_ylim(0, C_MBPS * 1.4)
+    ax.set_ylim(0, C_MBPS * 1.5)
     style(ax, 'Time (s)', 'Throughput (Mbps)', title)
     ax.legend(loc='upper left', ncol=2, fontsize=8, frameon=False)
 
@@ -241,11 +241,14 @@ def e4():
                      fmt([jain([b, c]) for b, c in zip(xb, xc)], 3),
                      fmt([b / C_MBPS + c / C_MBPS for b, c in zip(xb, xc)], 3),
                      fmt([b['rtt'] - RTT_MIN_MS for b, c in pairs], 1),
-                     fmt([c['retrans'] for b, c in pairs], 0),
-                     fmt([b['retrans'] for b, c in pairs], 0)])
+                     fmt([steady(b['ss'], 'bbr_mrtt') for b, c in pairs], 1),
+                     fmt([b['cwnd'] for b, c in pairs], 0), fmt([c['cwnd'] for b, c in pairs], 0),
+                     fmt([b['retrans'] for b, c in pairs], 0),
+                     fmt([c['retrans'] for b, c in pairs], 0)])
     table('e4', ['buf (×BDP)', 'x BBR (Mbps)', 'x CUBIC (Mbps)', 'BBR share',
-                 "Jain's J", 'utilization (x0+x1)/C', 'queueing delay (ms)',
-                 'CUBIC retrans', 'BBR retrans'], rows)
+                 "Jain's J", 'utilization (x0+x1)/C', 'queueing delay, BBR rtt − RTT_min (ms)',
+                 'BBR RTprop est. (ms)', 'BBR cwnd (pkts)', 'CUBIC cwnd (pkts)',
+                 'BBR retrans', 'CUBIC retrans'], rows)
 
     # Shares and Jain's index vs buffer size.
     bufs = list(res)
@@ -257,14 +260,12 @@ def e4():
         a1.bar([i + (k - 0.5) * (w + 0.02) for i in pos], [m for m, _ in stats], w,
                yerr=[s for _, s in stats], capsize=4, color=COLOR[algo],
                label=NAMES[algo], error_kw={'ecolor': INK, 'linewidth': 1})
-    a1.axhline(0.5, color=REF, linestyle='--', linewidth=1)
-    a1.annotate('fair share', xy=(1, 0.5), xycoords=('axes fraction', 'data'),
-                xytext=(-4, 3), textcoords='offset points', ha='right', fontsize=8, color=REF)
+    a1.axhline(0.5, color=REF, linestyle='--', linewidth=1, label='fair share (0.5)')
     a1.set_xticks(list(pos), [f'{b} × BDP' for b in bufs])
-    a1.set_ylim(0, 1.05)
+    a1.set_ylim(0, 1.12)
     style(a1, 'Bottleneck buffer B', 'Throughput share x_i / (x0 + x1)',
           'Throughput share, BBR vs CUBIC')
-    a1.legend(fontsize=9, frameon=False, loc='upper center', ncol=2)
+    a1.legend(fontsize=9, frameon=False, loc='upper center', ncol=3)
 
     stats = [ms(jain([b['x'], c['x']]) for b, c in res[buf]) for buf in bufs]
     a2.errorbar(list(pos), [m for m, _ in stats], yerr=[s for _, s in stats],
@@ -294,7 +295,10 @@ def e4():
         ax.axhline(peak, color=REF, linestyle='--', linewidth=1)
         ax.annotate('RTT_min + B/C', xy=(1, peak), xycoords=('axes fraction', 'data'),
                     xytext=(-4, 3), textcoords='offset points', ha='right', fontsize=8, color=REF)
-        ax.set_ylim(0, peak * 1.3)
+        # Scale to the data (95th percentile of both flows), so a CUBIC flow that
+        # rides above the BBR flow's RTT is not clipped.
+        hi = sorted(b['ss']['rtt'] + c['ss']['rtt'])[int(0.95 * (len(b['ss']['rtt']) + len(c['ss']['rtt'])))]
+        ax.set_ylim(0, max(peak, hi) * 1.3)
         style(ax, 'Time (s)', 'Smoothed RTT (ms)', f'--buf {buf}, trial 1')
         ax.legend(loc='lower right', fontsize=8, frameon=False)
     save(fig, 'e4_rtt.png')
@@ -428,8 +432,9 @@ def e6():
     ax.axhline(1, color=REF, linestyle='--', linewidth=1, label='equal share (x0 = x1)')
     ax.set_yscale('log')
     ax.set_ylim(top=top * 3)   # headroom for the legend
+    ax.yaxis.set_major_locator(matplotlib.ticker.FixedLocator([0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50]))
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:g}'))
-    ax.yaxis.set_minor_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+    ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.set_xticks(range(len(groups)), [g[0] for g in groups])
     style(ax, 'Algorithm and bottleneck buffer', 'x0 / x1 (log scale)',
           'Throughput ratio, short-RTT flow (20 ms) / long-RTT flow (80 ms)')
