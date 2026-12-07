@@ -1,3 +1,65 @@
+## Environment
+
+- VM: Ubuntu VM (Multipass, `cc`) on an Apple Silicon Mac, 2 CPU cores, 4 GB RAM
+- Kernel: Linux 7.0.0-44-generic (aarch64)
+
+## How to Run
+
+Each experiment has a command file (`run_e*.txt`) that runs all 5 trials of every algorithm. Start the network from `project-cc/`, then load the file at the Mininet prompt:
+
+```
+sudo python3 dumbbell.py --bw 50 --delay 10ms --buf 1
+mininet> source run_e1.txt
+```
+
+Each single-flow trial in the file is these two commands (sampler in the background, then a 60 s iperf3 flow):
+
+```
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e1_b1_reno_t1_ss.txt &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e1_b1_reno_t1.json
+```
+
+Between trials, only the algorithm (`-C reno|cubic|bbr`) and the trial number (`t1`–`t5`) in both file names change. Output files are written to `project-cc/` and then moved into `data/e1/`, `data/e2/`, `data/e3/`.
+
+### E1
+
+- Network: `--bw 50 --delay 10ms --buf 1`
+- Commands: `run_e1.txt` (reno, cubic, bbr × 5 trials)
+
+### E2
+
+Restart the network for each buffer size and run its file:
+
+| Network | Commands |
+|---|---|
+| `--bw 50 --delay 10ms --buf 0.1` | `run_e2_b0.1.txt` |
+| `--bw 50 --delay 10ms --buf 1` | same data as E1 (`e1_b1_*` copied to `e2_b1_*`) |
+| `--bw 50 --delay 10ms --buf 4` | `run_e2_b4.txt` |
+
+Same two commands per trial as E1, with `e2_b<buf>_` in the file names.
+
+### E3
+
+- Network: `--bw 50 --delay 10ms --delay1 40ms --buf 1`
+- Commands: `run_e3.txt` (reno, cubic × 5 trials)
+
+Each two-flow trial starts a sampler on each sender, then both flows at once:
+
+```
+snd0 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.101:5201; sleep 0.01; done' > e3_d40_reno_t1_snd0_ss.txt &
+snd1 timeout 65 sh -c 'while :; do date +%s.%N; ss -tin dst 10.0.0.102:5201; sleep 0.01; done' > e3_d40_reno_t1_snd1_ss.txt &
+snd1 iperf3 -c 10.0.0.102 -C reno -t 60 -i 0.5 -J --logfile e3_d40_reno_t1_snd1.json &
+snd0 iperf3 -c 10.0.0.101 -C reno -t 60 -i 0.5 -J --logfile e3_d40_reno_t1_snd0.json
+```
+
+### Plots
+
+```
+python3 analysis.py
+```
+
+Run from `project-cc/`. Reads `data/e1/` and writes `plots/e1_reno_cwnd.png`, `plots/e1_cubic_cwnd.png`, `plots/e1_bbr_cwnd.png`, and `plots/e1_bbr_pacing_gain.png`.
+
 ## Experiment 1 Analysis
 
 ![Reno cwnd over time](plots/e1_reno_cwnd.png)
